@@ -3,32 +3,56 @@ services:
     build: .
     container_name: url-shortener-app
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8080}:8000"
     environment:
       STUDENT_ID: ${STUDENT_ID:-20222022387}
       STUDENT_NAME: ${STUDENT_NAME:-Bertan Beyal}
       DB_PATH: /app/data/shortener.db
-      BASE_URL: ${BASE_URL:-http://localhost:8000}
+      LOG_FILE: /app/logs/app.log
+      BASE_URL: ${BASE_URL:-http://localhost:8080}
     volumes:
       - app_data:/app/data
+      - app_logs:/app/logs
     restart: unless-stopped
 
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: url-shortener-prometheus
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_PORT:-19090}:9090"
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
       - app
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: url-shortener-loki
+    ports:
+      - "${LOKI_PORT:-13100}:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./observability/loki-config.yml:/etc/loki/local-config.yaml:ro
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: url-shortener-promtail
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./observability/promtail-config.yml:/etc/promtail/config.yml:ro
+      - app_logs:/var/log/app:ro
+    depends_on:
+      - app
+      - loki
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:11.4.0
     container_name: url-shortener-grafana
     ports:
-      - "3000:3000"
+      - "${GRAFANA_PORT:-13000}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_me_local}
@@ -37,8 +61,10 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
+      - loki
     restart: unless-stopped
 
 volumes:
   app_data:
+  app_logs:
   grafana_data:

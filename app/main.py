@@ -18,13 +18,23 @@ class ShortenRequest(BaseModel):
     url: str
 
 
-def _configure_logger() -> logging.Logger:
+def _configure_logger(log_file: str | None = None) -> logging.Logger:
     logger = logging.getLogger("url_shortener")
     logger.setLevel(logging.INFO)
     if not logger.handlers:
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(logging.Formatter("%(message)s"))
-        logger.addHandler(handler)
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(stream_handler)
+    if log_file and not any(
+        isinstance(h, logging.FileHandler) and getattr(h, "baseFilename", None) == os.path.abspath(log_file)
+        for h in logger.handlers
+    ):
+        parent = os.path.dirname(log_file)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(file_handler)
     return logger
 
 
@@ -66,7 +76,7 @@ def create_app(
     resolved_base_url = (base_url or os.getenv("BASE_URL", "http://localhost:8000")).rstrip("/")
 
     store = LinkStore(resolved_db)
-    logger = _configure_logger()
+    logger = _configure_logger(os.getenv("LOG_FILE"))
     registry = CollectorRegistry()
     request_counter = Counter(
         "http_requests_total",
