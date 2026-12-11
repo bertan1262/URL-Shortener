@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    container_name: url-shortener-app
+    ports:
+      - "8000:8000"
+    environment:
+      STUDENT_ID: ${STUDENT_ID:-20222022387}
+      STUDENT_NAME: ${STUDENT_NAME:-Bertan Beyal}
+      DB_PATH: /app/data/shortener.db
+      BASE_URL: ${BASE_URL:-http://localhost:8000}
+    volumes:
+      - app_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  app_data:
