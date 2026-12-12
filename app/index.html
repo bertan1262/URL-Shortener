@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>URL Kısaltıcı</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #0b57d0;
+      --accent-text: #ffffff;
+      --err: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #60a5fa;
+        --accent-text: #0f172a;
+        --err: #f87171;
+      }
+    }
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(#f8fafc, #0f172a);
+        --card: light-dark(#ffffff, #1e293b);
+        --text: light-dark(#0f172a, #f1f5f9);
+        --muted: light-dark(#475569, #94a3b8);
+        --border: light-dark(#cbd5e1, #334155);
+        --accent: light-dark(#0b57d0, #60a5fa);
+        --accent-text: light-dark(#ffffff, #0f172a);
+        --err: light-dark(#b91c1c, #f87171);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 1.5rem; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    main { width: min(100%, 38rem); background: var(--card); border: 1px solid var(--border); border-radius: .75rem; padding: 2rem; }
+    h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+    p { margin: 0 0 1.25rem; color: var(--muted); }
+    label { display: block; font-size: .9rem; font-weight: 600; margin-block-end: .4rem; }
+    .bar { display: flex; gap: .5rem; flex-wrap: wrap; }
+    input[type="url"] { flex: 1 1 16rem; min-height: 48px; padding: .75rem .9rem; font: inherit; font-size: max(1rem, 1em); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: .5rem; }
+    input:user-invalid, input[aria-invalid="true"] { border-color: var(--err); }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    button { min-height: 48px; padding: .75rem 1.15rem; font: inherit; font-size: max(1rem, 1em); font-weight: 600; border-radius: .5rem; border: 1px solid var(--border); cursor: pointer; background: transparent; color: var(--text); }
+    button[type="submit"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .status { margin-block-start: 1rem; min-height: 1.5rem; font-size: .95rem; }
+    .status.error { color: var(--err); }
+    .result { margin-block-start: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--bg); display: grid; gap: .75rem; }
+    .result[hidden] { display: none; }
+    .result-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+    .result a { color: var(--accent); font-weight: 600; word-break: break-all; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .meta { font-size: .875rem; color: var(--muted); }
+    footer { margin-block-start: 1.5rem; padding-block-start: 1rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
+    footer a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>URL Kısaltıcı</h1>
+    <p>Uzun bağlantıyı yapıştırıp kısa link oluşturun.</p>
+    <form id="f" action="/shorten" method="POST" novalidate>
+      <label for="u">Bağlantı adresi</label>
+      <div class="bar">
+        <input id="u" name="url" type="url" inputmode="url" autocomplete="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Kısaltmak istediğiniz linki yapıştırın" aria-describedby="s" required>
+        <button id="b" type="submit">Kısalt</button>
+      </div>
+    </form>
+    <div id="s" class="status" role="status" aria-live="polite"></div>
+    <div id="r" class="result" hidden>
+      <div class="result-row">
+        <a id="l" href="#" target="_blank" rel="noopener noreferrer"></a>
+        <div class="actions">
+          <button id="c" type="button">Kopyala</button>
+          <button id="st" type="button">Tıklamaları Yenile</button>
+        </div>
+      </div>
+      <div id="m" class="meta">Tıklama sayısı: 0</div>
+    </div>
+    <footer><span>__STUDENT_NAME__ (__STUDENT_ID__)</span><a href="/docs">API Dokümantasyonu</a></footer>
+  </main>
+  <script>
+    const f = document.getElementById("f"), u = document.getElementById("u"), b = document.getElementById("b");
+    const s = document.getElementById("s"), r = document.getElementById("r"), l = document.getElementById("l");
+    const c = document.getElementById("c"), st = document.getElementById("st"), m = document.getElementById("m");
+    let currentCode = "";
+    u.addEventListener("input", () => { u.removeAttribute("aria-invalid"); if (s.classList.contains("error")) { s.textContent = ""; s.classList.remove("error"); } });
+    async function refreshStats() {
+      if (!currentCode) return;
+      const res = await fetch(`/stats/${encodeURIComponent(currentCode)}`);
+      if (res.ok) { const d = await res.json(); m.textContent = `Tıklama sayısı: ${d.clicks}`; }
+    }
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const raw = u.value.trim();
+      if (!/^https?:\/\/\S+/i.test(raw)) { u.setAttribute("aria-invalid", "true"); s.textContent = "Lütfen http:// veya https:// ile başlayan geçerli bir link girin."; s.classList.add("error"); r.hidden = true; u.focus(); return; }
+      b.disabled = true; b.textContent = "Kısaltılıyor..."; s.textContent = ""; s.classList.remove("error"); r.hidden = true;
+      try {
+        const res = await fetch("/shorten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: raw }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Link kısaltılamadı.");
+        currentCode = data.code; l.href = data.short_url; l.textContent = data.short_url; c.textContent = "Kopyala"; m.textContent = "Tıklama sayısı: 0"; r.hidden = false; s.textContent = "Kısa link hazır.";
+      } catch (err) { u.setAttribute("aria-invalid", "true"); s.textContent = err.message || "Bağlantı hatası oluştu."; s.classList.add("error"); }
+      finally { b.disabled = false; b.textContent = "Kısalt"; }
+    });
+    c.addEventListener("click", async () => {
+      if (!l.textContent) return;
+      try { await navigator.clipboard.writeText(l.textContent); c.textContent = "Kopyalandı"; } catch { c.textContent = "Kopyalanamadı"; }
+    });
+    st.addEventListener("click", refreshStats);
+  </script>
+</body>
+</html>
