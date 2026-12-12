@@ -22,6 +22,7 @@ services:
       - "${PROMETHEUS_PORT:-19090}:9090"
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
     depends_on:
       - app
     restart: unless-stopped

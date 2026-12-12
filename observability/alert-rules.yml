@@ -1,0 +1,12 @@
+groups:
+  - name: url-shortener-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: sum(increase(http_requests_total{status=~"4..|5.."}[5m])) > 5
+        for: 15s
+        labels:
+          severity: warning
+          student_id: "20222022387"
+        annotations:
+          summary: "High 4xx/5xx error count on URL Shortener (Bertan Beyal - 20222022387)"
+          description: "More than 5 HTTP 4xx/5xx responses occurred in the last 5 minutes."
